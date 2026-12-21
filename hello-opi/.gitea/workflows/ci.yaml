@@ -9,6 +9,7 @@ on:
 env:
   REGISTRY: localhost:3000
   IMAGE: localhost:3000/${{ gitea.repository }}
+  KUBECONFIG: /home/orangepi/.kube/config
 
 jobs:
   build-test-deploy:
