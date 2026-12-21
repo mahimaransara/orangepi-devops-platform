@@ -1,0 +1,9 @@
+.env
+gitea/
+gitea-admin.txt
+runner-token
+.registry-token
+runner/
+prometheus/gitea_token
+setup.log
+__pycache__/

@@ -1,0 +1,49 @@
+# Test -> build image -> push to Gitea registry -> roll out on k3s -> smoke test.
+# Runs on the Pi's own act_runner (label "pi", host mode).
+name: ci-cd
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  REGISTRY: localhost:3000
+  IMAGE: localhost:3000/${{ gitea.repository }}
+
+jobs:
+  build-test-deploy:
+    runs-on: pi
+    steps:
+      - name: Checkout
+        run: |
+          rm -rf src && git clone --depth 1 "http://ci:${{ gitea.token }}@localhost:3000/${{ gitea.repository }}.git" src
+          cd src && git checkout ${{ gitea.sha }} 2>/dev/null || true
+      - name: Unit tests
+        working-directory: src
+        run: python3 -m unittest -v
+      - name: Build image
+        working-directory: src
+        run: |
+          TAG=$(echo ${{ gitea.sha }} | cut -c1-7)
+          echo "TAG=$TAG" >> $GITHUB_ENV
+          docker build --pull=false --build-arg APP_VERSION=$TAG -t $IMAGE:$TAG -t $IMAGE:latest .
+      - name: Push to Gitea registry
+        run: |
+          echo "${{ secrets.REGISTRY_TOKEN }}" | docker login $REGISTRY -u ${{ gitea.repository_owner }} --password-stdin
+          docker push $IMAGE:$TAG && docker push $IMAGE:latest
+      - name: Deploy to k3s
+        working-directory: src
+        run: |
+          kubectl create namespace hello --dry-run=client -o yaml | kubectl apply -f -
+          kubectl -n hello create secret docker-registry regcred --docker-server=$REGISTRY \
+            --docker-username=${{ gitea.repository_owner }} --docker-password="${{ secrets.REGISTRY_TOKEN }}" \
+            --dry-run=client -o yaml | kubectl apply -f -
+          sed "s#IMAGE_PLACEHOLDER#$IMAGE:$TAG#" k8s/deployment.yaml | kubectl apply -f -
+          kubectl -n hello rollout status deploy/hello-opi --timeout=180s
+      - name: Smoke test
+        run: |
+          sleep 3
+          curl -sf http://localhost:30080/ | tee /dev/stderr | grep -q "\"version\": \"$TAG\""
+      - name: Clean old images
+        if: always()
+        run: docker logout $REGISTRY >/dev/null; docker image prune -f --filter "until=72h" >/dev/null

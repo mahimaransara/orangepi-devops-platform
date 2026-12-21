@@ -1,0 +1,17 @@
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+scrape_configs:
+  - job_name: prometheus
+    static_configs: [{targets: ["localhost:9090"]}]
+  - job_name: node
+    static_configs: [{targets: ["node-exporter:9100"], labels: {instance: "orangepi"}}]
+  - job_name: seclab
+    scrape_interval: 60s
+    static_configs: [{targets: ["seclab-exporter:9101"]}]
+  - job_name: gitea
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/gitea_token
+    static_configs: [{targets: ["gitea:3000"]}]
