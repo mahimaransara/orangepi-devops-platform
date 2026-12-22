@@ -8,7 +8,7 @@
 name: devops
 services:
   gitea:
-    image: gitea/gitea:1-rootless
+    image: gitea/gitea:28-rootless
     container_name: gitea
     restart: unless-stopped
     environment:
@@ -27,8 +27,8 @@ services:
       - ./gitea/data:/var/lib/gitea
       - ./gitea/config:/etc/gitea
     ports:
-      - "3000:3000"
-      - "2224:2222"
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:2224:2222"
     mem_limit: 384m
     cpus: 1.0
     cpuset: "0-5"
@@ -66,7 +66,7 @@ services:
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     ports:
-      - "3002:3000"
+      - "127.0.0.1:3002:3000"
     mem_limit: 256m
     cpus: 0.5
     cpuset: "0-5"
