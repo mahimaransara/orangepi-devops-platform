@@ -18,12 +18,14 @@ def is_public(ip):
         return False
 
 
-def events(pattern, since):
+def events(pattern, since, must=""):
     for p in sorted(glob.glob(pattern)):
         if os.path.getmtime(p) < since.timestamp():
             continue
         with open(p, errors="replace") as f:
             for line in f:
+                if must not in line:
+                    continue  # cheap text check before the costly JSON parse
                 try:
                     e = json.loads(line)
                     t = dt.datetime.fromisoformat(e["timestamp"].replace("Z", "+00:00"))
@@ -50,7 +52,7 @@ def build():
                 attackers[w].add(e.get("src_ip"))
                 if ev == "session.connect":
                     sessions[(w, e.get("protocol", "?"))] += 1
-    for e in events(f"{LAB}/suricata/log/eve*.json", since):
+    for e in events(f"{LAB}/suricata/log/eve*.json", since, '"event_type":"alert"'):
         if e.get("event_type") != "alert" or is_public(e.get("dest_ip", "")):
             continue  # skip alerts on the Pi's own outbound traffic
         a = e.get("alert", {})
